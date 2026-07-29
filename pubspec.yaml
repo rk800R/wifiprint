@@ -1,0 +1,39 @@
+name: wifi_printer_app
+description: "Direct-to-printer app for HP LaserJet 1320 shared over a router's USB port (raw JetDirect socket on port 9100)."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # --- File selection ---
+  file_picker: ^8.0.0            # OS-native file picker (Files app, Drive, Photos, etc.)
+
+  # --- Format-specific rendering (Tier 1 + Tier 2 formats only) ---
+  image: ^4.2.0                  # Decode/encode PNG, JPEG, BMP, GIF, WEBP, TIFF -> raw pixel buffers
+  pdfx: ^2.6.0                   # Render PDF pages to bitmaps
+  flutter_svg: ^2.0.10           # Render SVG as a widget tree -> rasterize via RepaintBoundary
+  flutter_markdown: ^0.7.1       # Render Markdown as a widget tree -> rasterize
+  csv: ^6.0.0                    # Parse CSV -> render as a real Table widget -> rasterize
+
+  # --- Networking (raw socket to the printer, NOT http) ---
+  # dart:io Socket is used directly — no extra package needed for this.
+
+  # --- Misc ---
+  uuid: ^4.4.0                    # Unique IDs for queued files in the print carousel
+  path_provider: ^2.1.3          # Temp file storage for picked files / render cache
+  permission_handler: ^11.3.1    # Storage/notification permissions where required
+  shared_preferences: ^2.5.5
+  receive_sharing_intent: ^1.8.0 # Handle Android share sheet intents (ACTION_SEND, ACTION_SEND_MULTIPLE)
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

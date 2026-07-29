@@ -1,0 +1,65 @@
+<!--
+  AGENT TODO: merge these <intent-filter> blocks into the existing
+  <activity android:name=".MainActivity"> entry in
+  android/app/src/main/AndroidManifest.xml (do not replace the whole
+  file — Flutter's default manifest has required boilerplate above/below
+  this activity block).
+
+  Also requires: android:launchMode="singleTask" on MainActivity so a
+  second share/open intent doesn't spawn a duplicate app instance while
+  already open.
+
+  Also requires (in pubspec.yaml, already added): share_handler package,
+  which reads these intents on the Dart side via its incoming-share
+  stream — wire that stream up in main.dart to route directly into
+  PrintQueueScreen, bypassing HomeScreen, per the "fast printing" product
+  requirement.
+-->
+
+<!-- ACTION_SEND: single file shared from another app (Share sheet) -->
+<intent-filter>
+    <action android:name="android.intent.action.SEND" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="application/pdf" />
+    <data android:mimeType="image/*" />
+    <data android:mimeType="text/plain" />
+    <data android:mimeType="text/csv" />
+    <data android:mimeType="text/markdown" />
+    <data android:mimeType="image/svg+xml" />
+    <data android:mimeType="application/json" />
+    <data android:mimeType="text/x-log" />
+</intent-filter>
+
+<!-- ACTION_SEND_MULTIPLE: several files shared at once -->
+<intent-filter>
+    <action android:name="android.intent.action.SEND_MULTIPLE" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="application/pdf" />
+    <data android:mimeType="image/*" />
+    <data android:mimeType="text/plain" />
+    <data android:mimeType="text/csv" />
+</intent-filter>
+
+<!-- ACTION_VIEW: "Open with" from Files app / Gallery / Drive -->
+<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="content" />
+    <data android:mimeType="application/pdf" />
+    <data android:mimeType="image/*" />
+    <data android:mimeType="text/plain" />
+    <data android:mimeType="text/csv" />
+    <data android:mimeType="image/svg+xml" />
+</intent-filter>
+
+<!--
+  NOTE: DOCX/PPTX/XLSX mime types are intentionally NOT registered here.
+  Registering for a mime type means Android may offer this app as an
+  "Open with" target for that file type — since those formats are
+  always rejected by FileValidatorService, there is no reason to appear
+  as a handler for them at the OS level. If a rejected file DOES reach
+  the app anyway (e.g. via a generic "*/*" share from some app), the
+  existing FileValidatorService rejection dialog handles it correctly
+  regardless.
+-->

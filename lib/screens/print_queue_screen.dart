@@ -33,6 +33,9 @@ class _PrintQueueScreenState extends State<PrintQueueScreen> {
 
   bool _isPrinting = false;
   PrintCancellationToken? _cancelToken;
+  String? _activePrintFileName;
+  String _activePrintDetail = '';
+  double _activePrintProgress = 0.0;
   bool? _printerOnline;
   String _printerAddress = '';
 
@@ -103,12 +106,15 @@ class _PrintQueueScreenState extends State<PrintQueueScreen> {
     for (final path in batch.acceptedPaths) {
       final result = FileValidatorService.validate(path);
       if (result is FileValidationAccepted) {
+        final needsThumbProbe =
+            !result.fileType.isDirectImage && !result.fileType.isSvg;
         final qf = QueuedFile(
           id: const Uuid().v4(),
           filePath: path,
           fileName: FileValidatorService.extractFileName(path),
           fileType: result.fileType,
-          isLoadingPreview: !result.fileType.isDirectImage,
+          totalPageCount: needsThumbProbe ? null : 1,
+          isLoadingPreview: needsThumbProbe,
         );
         addedFiles.add(qf);
       }
@@ -119,7 +125,9 @@ class _PrintQueueScreenState extends State<PrintQueueScreen> {
         _queue.addAll(addedFiles);
       });
       for (final file in addedFiles) {
-        _loadPreviewFor(file);
+        if (file.isLoadingPreview) {
+          _loadPreviewFor(file);
+        }
       }
     }
 
@@ -276,6 +284,9 @@ class _PrintQueueScreenState extends State<PrintQueueScreen> {
     setState(() {
       _isPrinting = true;
       _cancelToken = token;
+      _activePrintFileName = _queue.first.fileName;
+      _activePrintDetail = 'Connecting to printer...';
+      _activePrintProgress = 0.02;
       for (final f in _queue) {
         if (!onlyRetryFailed || f.status != QueuedFileStatus.ready) {
           f.status = QueuedFileStatus.pending;
@@ -293,6 +304,17 @@ class _PrintQueueScreenState extends State<PrintQueueScreen> {
       onlyRetryFailed: onlyRetryFailed,
       onUpdate: (update) {
         if (!mounted) return;
+        final fileIdx = _queue.indexWhere((f) => f.id == update.file.id);
+        if (fileIdx >= 0 &&
+            fileIdx != _currentCarouselIndex &&
+            update.stage == PrintPipelineStage.rasterizing &&
+            _pageController.hasClients) {
+          _pageController.animateToPage(
+            fileIdx,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOut,
+          );
+        }
         setState(() {
           update.file.status = switch (update.stage) {
             PrintPipelineStage.rasterizing => QueuedFileStatus.rasterizing,
@@ -304,6 +326,9 @@ class _PrintQueueScreenState extends State<PrintQueueScreen> {
           update.file.progress = update.progress;
           update.file.statusDetail = update.detail;
           update.file.errorMessage = update.errorMessage;
+          _activePrintFileName = update.file.fileName;
+          _activePrintDetail = update.detail ?? update.errorMessage ?? 'Working...';
+          _activePrintProgress = update.progress;
         });
       },
     );
@@ -312,6 +337,9 @@ class _PrintQueueScreenState extends State<PrintQueueScreen> {
     setState(() {
       _isPrinting = false;
       _cancelToken = null;
+      _activePrintFileName = null;
+      _activePrintDetail = '';
+      _activePrintProgress = 0.0;
     });
 
     _showBatchSummarySnackBar(summary);
@@ -472,6 +500,10 @@ class _PrintQueueScreenState extends State<PrintQueueScreen> {
                           context,
                           file: file,
                           settings: _settings,
+                          onSettingsChanged: (updated) {
+                            if (mounted) setState(() => _settings = updated);
+                          },
+                          onPrintNow: _startPrinting,
                         ),
                       );
                     },
@@ -546,53 +578,101 @@ class _PrintQueueScreenState extends State<PrintQueueScreen> {
                         ),
                       ),
                     ),
-                  if (_isPrinting)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Expanded(
-                          child: NeuButton(
-                            onPressed: null,
-                            color: Palette.purple,
-                            padding: EdgeInsets.symmetric(
-                              vertical: 15,
-                              horizontal: 20,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: 17,
-                                  height: 17,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
+                  if (_isPrinting) ...[
+                    // Live always-visible printing progress strip (never looks stuck!)
+                    NeuContainer(
+                      pressed: true,
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                      borderRadius: 14,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Palette.purpleDark,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _activePrintDetail.isNotEmpty
+                                      ? _activePrintDetail
+                                      : 'Printing ${_activePrintFileName ?? ''}...',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
                                     color: Palette.purpleDark,
                                   ),
                                 ),
-                                SizedBox(width: 12),
-                                Text(
-                                  'Printing...',
-                                  style: TextStyle(color: Palette.purpleDark),
+                              ),
+                              Text(
+                                '${(_activePrintProgress.clamp(0.0, 1.0) * 100).round()}%',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Palette.purpleDark,
                                 ),
-                              ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 7),
+                          TweenAnimationBuilder<double>(
+                            tween: Tween<double>(
+                              end: _activePrintProgress.clamp(0.02, 1.0),
                             ),
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOut,
+                            builder: (context, val, _) {
+                              return ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  value: val,
+                                  minHeight: 6,
+                                  backgroundColor:
+                                      Palette.purpleDark.withValues(alpha: 0.14),
+                                  valueColor:
+                                      const AlwaysStoppedAnimation<Color>(
+                                    Palette.purpleDark,
+                                  ),
+                                ),
+                              );
+                            },
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: NeuButton(
+                        onPressed: () => _cancelToken?.cancel(),
+                        color: Palette.pink,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 13,
+                          horizontal: 20,
                         ),
-                        const SizedBox(width: 12),
-                        NeuButton(
-                          onPressed: () => _cancelToken?.cancel(),
-                          color: Palette.pink,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 15,
-                            horizontal: 20,
-                          ),
-                          child: const Text(
-                            'Cancel',
-                            style: TextStyle(color: Palette.pinkDark),
-                          ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.stop_circle_outlined,
+                                size: 18, color: Palette.pinkDark),
+                            SizedBox(width: 8),
+                            Text(
+                              'Cancel Printing',
+                              style: TextStyle(color: Palette.pinkDark),
+                            ),
+                          ],
                         ),
-                      ],
-                    )
+                      ),
+                    ),
+                  ]
                   else if (failedCount > 0 && readyCount > 0)
                     Row(
                       children: [

@@ -314,7 +314,8 @@ class _SettingsPanelState extends State<SettingsPanel> {
                 'Scale',
                 s.scaleMode,
                 const {
-                  ScaleMode.fitToPrintableArea: 'Fit to page',
+                  ScaleMode.fitToPrintableArea: 'Fit to page (No crop)',
+                  ScaleMode.fillPage: 'Fill page',
                   ScaleMode.actualSize: 'Actual size',
                   ScaleMode.customPercent: 'Custom %',
                 },
@@ -398,8 +399,8 @@ class _SettingsPanelState extends State<SettingsPanel> {
                 s.margins,
                 const {
                   'default': 'Default (0.5")',
-                  'minimum': 'Minimum (0.2")',
-                  'none': 'None',
+                  'minimum': 'Narrow (0.25")',
+                  'none': 'Edge-to-edge (Printable)',
                 },
                 (v) => _update((s) => s.copyWith(margins: v)),
               ),

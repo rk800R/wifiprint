@@ -1,11 +1,16 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:wifi_printer_app/main.dart';
+import 'package:wifi_printer_app/models/file_type.dart';
 import 'package:wifi_printer_app/models/print_settings.dart';
+import 'package:wifi_printer_app/models/queued_file.dart';
 import 'package:wifi_printer_app/screens/print_queue_screen.dart';
 import 'package:wifi_printer_app/screens/printer_settings_screen.dart';
+import 'package:wifi_printer_app/widgets/print_preview_sheet.dart';
 import 'package:wifi_printer_app/widgets/settings_panel.dart';
 
 void main() {
@@ -105,5 +110,64 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Made by Umair Ali Arif'), findsOneWidget);
+  });
+
+  testWidgets('PrintPreviewSheet lets users change orientation, Fill, margins, and N-up live', (tester) async {
+    final tempDir = await Directory.systemTemp.createTemp('wifiprint_preview_ui_');
+    addTearDown(() async {
+      if (await tempDir.exists()) await tempDir.delete(recursive: true);
+    });
+
+    final imgFile = File('${tempDir.path}/photo.png');
+    final sample = img.Image(width: 120, height: 80, numChannels: 3);
+    img.fill(sample, color: img.ColorRgb8(50, 100, 180));
+    await imgFile.writeAsBytes(img.encodePng(sample));
+
+    var liveSettings = PrintSettings();
+    final qf = QueuedFile(
+      id: 'p-1',
+      filePath: imgFile.path,
+      fileName: 'photo.png',
+      fileType: kSupportedFileTypes['png']!,
+      totalPageCount: 1,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PrintPreviewSheet(
+            file: qf,
+            initialSettings: liveSettings,
+            onSettingsChanged: (updated) => liveSettings = updated,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Portrait'), findsOneWidget);
+    expect(find.text('Fit'), findsOneWidget);
+    expect(find.text('Fill'), findsOneWidget);
+
+    // Toggle Portrait -> Landscape directly inside preview
+    await tester.tap(find.text('Portrait'));
+    await tester.pumpAndSettle();
+    expect(liveSettings.layout, equals(PageLayout.landscape));
+    expect(find.text('Landscape'), findsOneWidget);
+
+    // Toggle Fit -> Fill directly inside preview
+    await tester.tap(find.text('Fill'));
+    await tester.pumpAndSettle();
+    expect(liveSettings.scaleMode, equals(ScaleMode.fillPage));
+
+    // Toggle margins to Edge directly inside preview
+    await tester.tap(find.text('Edge'));
+    await tester.pumpAndSettle();
+    expect(liveSettings.margins, equals('none'));
+
+    // Toggle N-up to 2-up directly inside preview
+    await tester.tap(find.text('2-up'));
+    await tester.pumpAndSettle();
+    expect(liveSettings.pagesPerSheet, equals(2));
   });
 }

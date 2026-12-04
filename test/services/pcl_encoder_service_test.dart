@@ -64,23 +64,53 @@ void main() {
       final latin = latin1.decode(pcl);
 
       expect(latin, startsWith('\x1BE')); // reset
-      expect(latin, contains('\x1B&l0L')); // perforation skip off
-      expect(latin, contains('\x1B&l0E')); // top margin 0
-      expect(latin, contains('\x1B&u600D')); // unit of measure 600 dpi
-      expect(latin, contains('\x1B&l1O')); // landscape
       expect(latin, contains('\x1B&l2A')); // Letter paper code
+      expect(latin, contains('\x1B&l1O')); // landscape
       expect(latin, contains('\x1B&l2S')); // duplex short-edge
       expect(latin, contains('\x1B&l3X')); // 3 copies
+      expect(latin, contains('\x1B&u600D')); // unit of measure 600 dpi
+      expect(latin, contains('\x1B&l0L')); // perforation skip off
+      expect(latin, contains('\x1B&l0E')); // top margin 0
       expect(latin, contains('\x1B*t600R')); // 600 dpi raster
       expect(latin, contains('\x1B*r0F')); // logical raster presentation
       expect(latin, contains('\x1B*p0x0Y')); // logical origin (0,0)
       expect(latin, contains('\x1B*r64S')); // source width
-      expect(latin, contains('\x1B*r32T')); // source height
+      expect(latin, contains('\x1B*r15T')); // tightened to bottom ink row (y=14 -> 15 rows)
       expect(latin, contains('\x1B*b2M')); // PackBits compression
       expect(latin, contains('\x1B*b10Y')); // skipped 10 leading white rows!
       expect(latin, contains('\x1B*rC')); // end raster
       expect(latin, contains('\x0C')); // form feed
       expect(latin, endsWith('\x1BE')); // trailing reset
+
+      // CRITICAL PCL 5e order check: paper size & orientation MUST precede
+      // top-margin=0 (&l0E) and perforation-skip-off (&l0L) so the printer
+      // does not reset margins back to 0.5" and clip the bottom of the page!
+      final idxPaper = latin.indexOf('\x1B&l2A');
+      final idxOrient = latin.indexOf('\x1B&l1O');
+      final idxPerfOff = latin.indexOf('\x1B&l0L');
+      final idxTopZero = latin.indexOf('\x1B&l0E');
+      expect(idxPaper, lessThan(idxPerfOff));
+      expect(idxOrient, lessThan(idxPerfOff));
+      expect(idxPaper, lessThan(idxTopZero));
+      expect(idxOrient, lessThan(idxTopZero));
+    });
+
+    test('encodeSinglePage streams monotonic row progress callbacks up to 1.0', () {
+      final page = img.Image(width: 64, height: 100, numChannels: 3);
+      img.fill(page, color: img.ColorRgb8(120, 120, 120));
+      final ticks = <double>[];
+
+      PclEncoderService.encodeSinglePage(
+        page,
+        PrintSettings(),
+        onRowProgress: ticks.add,
+      );
+
+      expect(ticks.length, greaterThanOrEqualTo(10));
+      expect(ticks.last, equals(1.0));
+      for (var i = 1; i < ticks.length; i++) {
+        expect(ticks[i], greaterThanOrEqualTo(ticks[i - 1]));
+      }
     });
 
     test('does NOT double-filter page ranges when encoding already-selected pages', () {

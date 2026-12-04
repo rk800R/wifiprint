@@ -72,11 +72,15 @@ void main() {
     );
 
     final stagesByFile = <String, List<PrintPipelineStage>>{};
+    final goodProgressTicks = <double>[];
     final summary = await PrintJobOrchestrator.runQueue(
       queue: [badFile, goodFile],
       settings: PrintSettings(dpi: 150),
       onUpdate: (u) {
         stagesByFile.putIfAbsent(u.file.id, () => []).add(u.stage);
+        if (u.file.id == 'good-1') {
+          goodProgressTicks.add(u.progress);
+        }
         u.file.status = switch (u.stage) {
           PrintPipelineStage.rasterizing => QueuedFileStatus.rasterizing,
           PrintPipelineStage.encoding => QueuedFileStatus.encoding,
@@ -90,6 +94,10 @@ void main() {
     expect(summary.succeeded, equals(1));
     expect(summary.failed, equals(1));
     expect(summary.cancelled, isFalse);
+
+    // Verify smooth streamed progress ticks (never frozen at a single number!)
+    expect(goodProgressTicks.toSet().length, greaterThanOrEqualTo(6));
+    expect(goodProgressTicks.last, equals(1.0));
 
     expect(stagesByFile['bad-1'], contains(PrintPipelineStage.failed));
     expect(

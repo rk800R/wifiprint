@@ -13,10 +13,23 @@ class QueuedFile {
   QueuedFileStatus status;
   String? errorMessage;
 
-  /// Populated once rasterization succeeds — one entry per physical page.
-  /// Each entry is a path to a cached raw bitmap file (RGB/Grayscale bytes)
-  /// ready for PCL encoding. Kept as file paths, not in-memory bytes, to
-  /// avoid holding large buffers for multi-file batches.
+  /// Per-file pipeline progress (0.0 to 1.0) while active.
+  double progress;
+
+  /// Human-readable live status detail (e.g. "Page 2 of 5", "Sending 68%").
+  String? statusDetail;
+
+  /// Total page count detected during preview preparation (null until known).
+  int? totalPageCount;
+
+  /// True while the background thumbnail / page-count probe is running.
+  bool isLoadingPreview;
+
+  /// Path to a cached low-res PNG preview of page 1 (for PDFs, SVGs,
+  /// Markdown, CSV, plain text, and EXIF-normalized images).
+  String? previewPath;
+
+  /// Cached preview PNG paths for each page (populated lazily for full preview).
   List<String> renderedPagePaths;
 
   QueuedFile({
@@ -26,8 +39,17 @@ class QueuedFile {
     required this.fileType,
     this.status = QueuedFileStatus.pending,
     this.errorMessage,
+    this.progress = 0.0,
+    this.statusDetail,
+    this.totalPageCount,
+    this.isLoadingPreview = false,
+    this.previewPath,
     List<String>? renderedPagePaths,
   }) : renderedPagePaths = renderedPagePaths ?? [];
 
-  int get pageCount => renderedPagePaths.length;
+  int get pageCount =>
+      totalPageCount ??
+      (renderedPagePaths.isNotEmpty
+          ? renderedPagePaths.length
+          : (fileType.isDirectImage || fileType.isSvg ? 1 : 0));
 }

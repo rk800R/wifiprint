@@ -24,6 +24,7 @@ dependencies:
   # dart:io Socket is used directly — no extra package needed for this.
 
   # --- Misc ---
+  path: ^1.9.0                    # Cross-platform file path helpers
   uuid: ^4.4.0                    # Unique IDs for queued files in the print carousel
   path_provider: ^2.1.3          # Temp file storage for picked files / render cache
   permission_handler: ^11.3.1    # Storage/notification permissions where required

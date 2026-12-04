@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 const Color kNeuBackground = Color(0xFFEFEEEE);
 
-/// Palette extracted from the provided image (Light Blue, Mint Green, Light Yellow, Light Pink, Light Purple)
+/// Soft pastel neumorphic palette with high-contrast semantic dark accents.
 class Palette {
   static const Color blue = Color(0xFFB3E5FC);
   static const Color green = Color(0xFFC8E6C9);
@@ -10,12 +11,16 @@ class Palette {
   static const Color pink = Color(0xFFF8BBD0);
   static const Color purple = Color(0xFFE1BEE7);
 
-  // Darker variants for icons, text, and shadows
+  // Darker variants for icons, text, and accessible contrast
   static const Color blueDark = Color(0xFF0277BD);
   static const Color greenDark = Color(0xFF2E7D32);
-  static const Color yellowDark = Color(0xFFF57F17);
+  static const Color yellowDark = Color(0xFFE65100);
   static const Color pinkDark = Color(0xFFC2185B);
   static const Color purpleDark = Color(0xFF7B1FA2);
+
+  // Clean ink text tokens
+  static const Color ink = Color(0xFF2B2D38);
+  static const Color inkMuted = Color(0xFF6B7080);
 }
 
 Color _darken(Color c, [double amount = 0.1]) {
@@ -59,10 +64,11 @@ class NeuContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final baseColor = color ?? kNeuBackground;
-    final darkShadow = _darken(baseColor, 0.15);
-    final lightShadow = _lighten(baseColor, 0.6).withValues(alpha: 0.8);
+    final darkShadow = _darken(baseColor, 0.14);
+    final lightShadow = _lighten(baseColor, 0.65).withValues(alpha: 0.85);
 
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 100),
       width: width,
       height: height,
       margin: margin,
@@ -74,28 +80,28 @@ class NeuContainer extends StatelessWidget {
             ? [
                 BoxShadow(
                   color: darkShadow,
-                  offset: const Offset(4, 4),
-                  blurRadius: 8,
+                  offset: const Offset(3, 3),
+                  blurRadius: 6,
                   spreadRadius: -2,
                 ),
                 BoxShadow(
                   color: lightShadow,
-                  offset: const Offset(-4, -4),
-                  blurRadius: 8,
+                  offset: const Offset(-3, -3),
+                  blurRadius: 6,
                   spreadRadius: -2,
                 ),
               ]
             : [
                 BoxShadow(
                   color: darkShadow,
-                  offset: const Offset(6, 6),
-                  blurRadius: 12,
+                  offset: const Offset(5, 5),
+                  blurRadius: 11,
                   spreadRadius: 0,
                 ),
                 BoxShadow(
                   color: lightShadow,
-                  offset: const Offset(-6, -6),
-                  blurRadius: 12,
+                  offset: const Offset(-5, -5),
+                  blurRadius: 11,
                   spreadRadius: 0,
                 ),
               ],
@@ -111,6 +117,7 @@ class NeuButton extends StatefulWidget {
   final EdgeInsets? padding;
   final double borderRadius;
   final Color? color;
+  final bool haptic;
 
   const NeuButton({
     super.key,
@@ -119,6 +126,7 @@ class NeuButton extends StatefulWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
     this.borderRadius = 16.0,
     this.color,
+    this.haptic = true,
   });
 
   @override
@@ -128,26 +136,38 @@ class NeuButton extends StatefulWidget {
 class _NeuButtonState extends State<NeuButton> {
   bool _isPressed = false;
 
+  bool get _enabled => widget.onPressed != null;
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown: (_) => setState(() => _isPressed = true),
-      onTapUp: (_) {
-        setState(() => _isPressed = false);
-        widget.onPressed?.call();
-      },
-      onTapCancel: () => setState(() => _isPressed = false),
-      child: NeuContainer(
-        pressed: _isPressed,
-        borderRadius: widget.borderRadius,
-        padding: widget.padding,
-        color: widget.color,
-        child: DefaultTextStyle.merge(
-          style: TextStyle(
-            color: widget.onPressed == null ? Colors.grey : Colors.black87,
-            fontWeight: FontWeight.bold,
+      behavior: HitTestBehavior.opaque,
+      onTapDown: _enabled ? (_) => setState(() => _isPressed = true) : null,
+      onTapUp: _enabled
+          ? (_) {
+              setState(() => _isPressed = false);
+              if (widget.haptic) {
+                HapticFeedback.lightImpact();
+              }
+              widget.onPressed?.call();
+            }
+          : null,
+      onTapCancel: _enabled ? () => setState(() => _isPressed = false) : null,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 140),
+        opacity: _enabled ? 1.0 : 0.55,
+        child: NeuContainer(
+          pressed: _enabled && _isPressed,
+          borderRadius: widget.borderRadius,
+          padding: widget.padding,
+          color: widget.color,
+          child: DefaultTextStyle.merge(
+            style: TextStyle(
+              color: _enabled ? Palette.ink : Palette.inkMuted,
+              fontWeight: FontWeight.bold,
+            ),
+            child: widget.child,
           ),
-          child: widget.child,
         ),
       ),
     );
@@ -158,20 +178,30 @@ class NeuTextField extends StatelessWidget {
   final TextEditingController? controller;
   final String? hintText;
   final Widget? prefixIcon;
+  final Widget? suffixIcon;
   final String? Function(String?)? validator;
+  final ValueChanged<String>? onChanged;
   final TextInputType? keyboardType;
   final bool autocorrect;
   final Color? color;
+  final int? maxLines;
+  final int? minLines;
+  final bool enabled;
 
   const NeuTextField({
     super.key,
     this.controller,
     this.hintText,
     this.prefixIcon,
+    this.suffixIcon,
     this.validator,
+    this.onChanged,
     this.keyboardType,
     this.autocorrect = true,
     this.color,
+    this.maxLines = 1,
+    this.minLines,
+    this.enabled = true,
   });
 
   @override
@@ -179,18 +209,23 @@ class NeuTextField extends StatelessWidget {
     return NeuContainer(
       pressed: true,
       color: color,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       child: TextFormField(
         controller: controller,
         validator: validator,
+        onChanged: onChanged,
         keyboardType: keyboardType,
         autocorrect: autocorrect,
-        style: const TextStyle(color: Colors.black54),
+        enabled: enabled,
+        maxLines: maxLines,
+        minLines: minLines,
+        style: const TextStyle(color: Palette.ink, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           border: InputBorder.none,
           hintText: hintText,
           hintStyle: const TextStyle(color: Colors.black38),
           prefixIcon: prefixIcon,
+          suffixIcon: suffixIcon,
         ),
       ),
     );

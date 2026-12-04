@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:path/path.dart' as p;
 import '../models/file_type.dart';
 
 /// Result of attempting to add a file to the print queue.
@@ -65,10 +65,7 @@ class FileValidatorService {
   /// Validates a single file path. Extension-based check only (per product
   /// decision — no magic-byte sniffing for v1).
   static FileValidationResult validate(String filePath) {
-    final file = File(filePath);
-    final fileName = file.uri.pathSegments.isNotEmpty
-        ? file.uri.pathSegments.last
-        : filePath;
+    final fileName = extractFileName(filePath);
 
     final type = lookupFileType(fileName);
 
@@ -81,6 +78,14 @@ class FileValidatorService {
     }
 
     return FileValidationAccepted(type);
+  }
+
+  /// Cross-platform basename extraction (handles Unix `/`, Windows `\`, and
+  /// URL-encoded segments cleanly).
+  static String extractFileName(String filePath) {
+    final normalized = filePath.replaceAll('\\', '/');
+    final name = p.posix.basename(normalized);
+    return name.isEmpty ? filePath : name;
   }
 
   /// Convenience: validates a whole batch (e.g. ACTION_SEND_MULTIPLE),

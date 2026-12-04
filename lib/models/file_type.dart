@@ -15,6 +15,18 @@ class SupportedFileType {
   final String displayLabel;
 
   const SupportedFileType(this.extension, this.strategy, this.displayLabel);
+
+  bool get isDirectImage => strategy == RenderStrategy.directRaster;
+  bool get isPdf => extension == 'pdf';
+  bool get isSvg => extension == 'svg';
+  bool get isCsv => extension == 'csv';
+  bool get isMarkdown => extension == 'md' || extension == 'markdown';
+  bool get isPlainText =>
+      strategy == RenderStrategy.widgetRender &&
+      !isPdf &&
+      !isSvg &&
+      !isCsv &&
+      !isMarkdown;
 }
 
 /// Single source of truth for format support. The file validator, the
@@ -31,21 +43,37 @@ const Map<String, SupportedFileType> kSupportedFileTypes = {
   'tif':  SupportedFileType('tif',  RenderStrategy.directRaster, 'TIFF Image'),
   'tiff': SupportedFileType('tiff', RenderStrategy.directRaster, 'TIFF Image'),
 
-  // --- Tier 2: widget-tree render, then rasterize ---
-  'pdf': SupportedFileType('pdf', RenderStrategy.widgetRender, 'PDF Document'),
-  'svg': SupportedFileType('svg', RenderStrategy.widgetRender, 'SVG Image'),
-  'md':  SupportedFileType('md',  RenderStrategy.widgetRender, 'Markdown Document'),
-  'txt': SupportedFileType('txt', RenderStrategy.widgetRender, 'Text File'),
-  'log': SupportedFileType('log', RenderStrategy.widgetRender, 'Log File'),
-  'csv': SupportedFileType('csv', RenderStrategy.widgetRender, 'CSV Spreadsheet'),
-  // Plain-text-as-code, rendered the same way as .txt (monospace, paginated)
+  // --- Tier 2: widget-tree / document render, then rasterize ---
+  'pdf':      SupportedFileType('pdf',      RenderStrategy.widgetRender, 'PDF Document'),
+  'svg':      SupportedFileType('svg',      RenderStrategy.widgetRender, 'SVG Image'),
+  'md':       SupportedFileType('md',       RenderStrategy.widgetRender, 'Markdown Document'),
+  'markdown': SupportedFileType('markdown', RenderStrategy.widgetRender, 'Markdown Document'),
+  'txt':      SupportedFileType('txt',      RenderStrategy.widgetRender, 'Text File'),
+  'log':      SupportedFileType('log',      RenderStrategy.widgetRender, 'Log File'),
+  'csv':      SupportedFileType('csv',      RenderStrategy.widgetRender, 'CSV Spreadsheet'),
+  // Plain-text-as-code / structured config, rendered monospace & paginated
   'json': SupportedFileType('json', RenderStrategy.widgetRender, 'JSON File'),
   'dart': SupportedFileType('dart', RenderStrategy.widgetRender, 'Dart Source'),
   'py':   SupportedFileType('py',   RenderStrategy.widgetRender, 'Python Source'),
   'js':   SupportedFileType('js',   RenderStrategy.widgetRender, 'JavaScript Source'),
+  'ts':   SupportedFileType('ts',   RenderStrategy.widgetRender, 'TypeScript Source'),
+  'jsx':  SupportedFileType('jsx',  RenderStrategy.widgetRender, 'JSX Source'),
+  'tsx':  SupportedFileType('tsx',  RenderStrategy.widgetRender, 'TSX Source'),
+  'java': SupportedFileType('java', RenderStrategy.widgetRender, 'Java Source'),
+  'kt':   SupportedFileType('kt',   RenderStrategy.widgetRender, 'Kotlin Source'),
+  'c':    SupportedFileType('c',    RenderStrategy.widgetRender, 'C Source'),
+  'cpp':  SupportedFileType('cpp',  RenderStrategy.widgetRender, 'C++ Source'),
+  'h':    SupportedFileType('h',    RenderStrategy.widgetRender, 'Header File'),
+  'css':  SupportedFileType('css',  RenderStrategy.widgetRender, 'CSS Stylesheet'),
+  'sql':  SupportedFileType('sql',  RenderStrategy.widgetRender, 'SQL Script'),
+  'sh':   SupportedFileType('sh',   RenderStrategy.widgetRender, 'Shell Script'),
   'xml':  SupportedFileType('xml',  RenderStrategy.widgetRender, 'XML File'),
   'yaml': SupportedFileType('yaml', RenderStrategy.widgetRender, 'YAML File'),
   'yml':  SupportedFileType('yml',  RenderStrategy.widgetRender, 'YAML File'),
+  'toml': SupportedFileType('toml', RenderStrategy.widgetRender, 'TOML File'),
+  'ini':  SupportedFileType('ini',  RenderStrategy.widgetRender, 'INI Config'),
+  'conf': SupportedFileType('conf', RenderStrategy.widgetRender, 'Config File'),
+  'cfg':  SupportedFileType('cfg',  RenderStrategy.widgetRender, 'Config File'),
 
   // --- Tier 3: explicitly rejected (no faithful on-device renderer) ---
   'docx': SupportedFileType('docx', RenderStrategy.rejected, 'Word Document'),

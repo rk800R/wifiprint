@@ -36,14 +36,14 @@ The product principle is simple: better not to print than to print wrong. If a f
 
 ![Home screen](Screenshots/home.jpeg)
 
-- Pick files from the file picker or share them into the app from any other app
-- Horizontally swipeable print queue with per-file status indicators
-- Global print settings (copies, paper size, layout, page range, duplex, scale, DPI, margins)
-- Printer reachability check before starting a batch
-- Per-file progress updates (rasterizing, encoding, sending, done, failed)
-- One file failing does not stop the rest of the batch
-- Printer IP and port are configurable and saved between sessions
-- Neumorphic UI design
+- Pick single or multiple files from the file picker, share/Open With from any app, or type a **Quick Note**
+- Horizontally swipeable print queue with **real page previews**, page counts, and live per-file progress bars
+- Interactive **Full Print Preview** modal with pinch-to-zoom and **Laser B&W Preview** toggle
+- Global print settings: copies, paper size, portrait/landscape, page range (All / Odd / Even / Custom with live validation), duplex (off by default, Long-edge / Short-edge), custom scale %, **real 1/2/4 pages-per-sheet (N-up)**, DPI (600 native / 300 fast), Print tone (Floyd-Steinberg Dither / Crisp Text), and margins
+- **Auto-Find Printer on Wi-Fi** LAN scanner, live **Test Connection** diagnostics, **Saved Printer Profiles**, **Print Test Page**, and **Recent Print History** with 1-tap reprint
+- Fast **PCL 5e TIFF PackBits (Mode 2)** compression + blank-row skipping encoded in background isolates
+- One file failing never stops the rest of the batch, with 1-tap **Retry failed** and live **Cancel**
+- Neumorphic pastel UI design
 
 ## Getting started
 
@@ -99,21 +99,14 @@ The code is organized into four main directories under `lib/`:
   ![Additional page settings](Screenshots/page%20config%202.jpeg)
 
 **utils/** -- Utility helpers:
-- OffscreenRenderHelper: renders a Flutter widget tree to a bitmap without showing it on screen (used for Markdown, CSV, and plain text rendering)
+- OffscreenRenderHelper: GPU-safe offscreen widget renderer with print theme & automatic height tiling
+- PageRangeParser: single source of truth for page-range parsing, live syntax validation, and sheet estimation
 
-## Development notes
+## Testing
 
-### Stubbed implementations
+Run static analysis and the unit/widget test suite:
 
-Some renderers are marked with AGENT TODO comments in the code and need real implementation:
-
-- SVG rasterization needs the flutter_svg API wired up
-- Markdown rasterization needs OffscreenRenderHelper wired up with pagination
-- CSV rasterization needs the csv package parser wired up with a Table widget
-- Plain text rasterization needs line-count-based pagination
-- OffscreenRenderHelper itself should be tested against the exact Flutter SDK version
-
-### Testing priority
-
-1. Direct-raster images (PNG, JPEG) -- simplest end-to-end path
-2. PDF -- second-simplest, exercises multi-page and pdfx
+```bash
+flutter analyze
+flutter test
+```
